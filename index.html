@@ -103,6 +103,32 @@ th{color:var(--muted);font-weight:500}
 .prog>div{height:100%;background:var(--accent);width:0}
 .center{text-align:center}
 svg.chart{width:100%;height:auto;background:var(--bg);border-radius:10px}
+.fields .fieldbox{display:flex;flex-direction:column;font-size:.9rem;color:var(--muted);gap:4px}
+.trips{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.trip{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px}
+.tcards{display:flex;gap:8px;justify-content:center}
+.story{margin-top:8px;text-align:center;font-weight:600;font-size:.95rem}
+.qcard{display:flex;justify-content:center;margin:6px 0 10px}
+.qcard .pc{width:110px;height:154px;font-size:1.7rem}
+.qcard .pc i{font-size:2.8rem}
+.clue{font-size:2rem;font-weight:800;text-align:center;margin:8px 0 16px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{position:relative;min-height:64px;padding:14px 12px 14px 28px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:1.1rem;display:flex;align-items:center;justify-content:center;text-align:center}
+.opt:hover{border-color:var(--accent)}
+.opt small{position:absolute;top:4px;left:8px;color:var(--muted);font-size:.7rem}
+.opt.ok{background:var(--okbg);border-color:var(--ok)}
+.opt.bad{background:var(--badbg);border-color:var(--bad)}
+.opt .pc{width:48px;height:66px}
+.reveal{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:14px;padding:12px;border:1px dashed var(--bad);border-radius:12px}
+.reveal span{display:flex;flex-direction:column}
+.reveal small{font-size:.65rem;color:var(--muted)}
+.reveal .hit{color:var(--ok);font-weight:700}
+.paorow{display:grid;grid-template-columns:56px 1fr 1fr 1fr;gap:6px;align-items:center;margin-top:6px}
+.pcell .pc{width:40px;height:54px;font-size:.8rem}
+.pcell .pc i{font-size:1rem}
+input.dup{outline:2px solid var(--warn)}
+textarea{width:100%;font:inherit;font-size:.9rem;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+@media (max-width:620px){.paorow{grid-template-columns:50px 1fr 1fr}.opts{grid-template-columns:1fr}}
 @media (max-width:520px){.big{font-size:4.5rem}.cells{font-size:1.4rem}input.ci{width:28px;height:40px}}
 </style>
 </head>
@@ -111,6 +137,7 @@ svg.chart{width:100%;height:auto;background:var(--bg);border-radius:10px}
   <header class="top">
     <h1 id="logo">🧠 Memory Gym</h1>
     <div class="row-flex">
+      <button class="btn ghost small" id="paoBtn">🎴 My PAO</button>
       <button class="btn ghost small" id="statsBtn">📊 Stats</button>
       <button class="btn ghost small" id="themeBtn" title="Toggle dark mode">🌓</button>
     </div>
@@ -153,11 +180,96 @@ const NAMES = 'Alice Ben Clara David Emma Frank Grace Henry Isla Jack Kate Liam 
 const EMOJI = [...'🍎🍌🍇🍓🍒🍋🥕🌽🍕🍔🍟🍩🍪🎂🍫☕🚗🚲🚀🚂⛵🏠🏰⛺🌳🌵🌻🌹🍄🌙⭐☀🔥💧🐶🐱🐭🐰🦊🐻🐼🐸🐵🐔🐧🦉🐝🐢🐙🐬🦈🦋📚🔑🔔🎸🎹🎲⚽🏀🎾⚓⌚💡🎁👑👓🎩👟🧲🔨🔧🧸🎈'];
 const FACE_BASE = ['👨', '👩', '🧑', '👴', '👵', '👦', '👧', '🧓'];
 const TONES = ['', '🏻', '🏼', '🏽', '🏾', '🏿'];
-const SUITS = [['♠', 'black'], ['♥', 'red'], ['♦', 'red'], ['♣', 'black']];
+const SUITS = [['♠', 'black', 'S'], ['♥', 'red', 'H'], ['♦', 'red', 'D'], ['♣', 'black', 'C']];
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const cardHtml = (r, s, c) => `<span class="pc ${c}"><b>${r}</b><i>${s}</i></span>`;
-const DECK = SUITS.flatMap(([s, c]) => RANKS.map(r => ({ id: r + s, html: cardHtml(r, s, c) })));
+const DECK = SUITS.flatMap(([s, c, l]) => RANKS.map(r => ({ id: r + s, html: cardHtml(r, s, c), letter: l })));
 const NUMWORD = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const SUIT_ALL = 'SHDC';
+const deckFor = s => DECK.filter(c => (s.suits || SUIT_ALL).includes(c.letter));
+const suitLabel = su => su === SUIT_ALL ? 'all suits' : SUITS.filter(x => su.includes(x[2])).map(x => x[0]).join(' ');
+const RANK_ORDER = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+const KEYS = ['p', 'a', 'o'], KINDS = ['Person', 'Action', 'Object'];
+const pnorm = t => String(t || '').trim().toLowerCase();
+const PAO_DEFAULT_TEXT = `2♦ Batman -- throwing -- batarang
+3♦ Sherlock -- investigating -- magnifying glass
+4♦ Harry Potter -- casting -- wand
+5♦ Jaime -- fencing -- sword
+6♦ Katniss -- shooting -- bow
+7♦ Ronaldo -- kicking -- football
+8♦ Hannibal -- eating -- liver
+9♦ Michael Jackson -- singing -- microphone
+10♦ Mike Tyson -- boxing -- boxing bag
+J♦ Gordon Ramsay -- cooking -- steak
+Q♦ Schwarzenegger -- lifting -- barbell
+K♦ Payne -- executing -- axe
+A♦ Santa -- flying -- gift
+2♣ Will Graham -- fishing -- fish
+3♣ Patrick Jane -- drinking -- teacup
+4♣ Shelby -- smoking -- cigar
+5♣ The Professor -- robbing -- gold
+6♣ Da Vinci -- painting -- paintbrush
+7♣ Marcinska -- screaming -- calculator
+8♣ Scofield -- digging -- spoon
+9♣ Death -- whistling -- scythe
+10♣ Puss in Boots -- spinning -- boots
+J♣ Jesus -- praying -- cross
+Q♣ Rapunzel -- climbing -- hair
+K♣ Joffrey -- torturing -- crown
+A♣ Joker -- laughing -- playing card
+2♥ Goggins -- running -- book
+3♥ Magnus -- playing chess -- rook
+4♥ Spider-Man -- swinging -- web
+5♥ John Wick -- firing -- pistol
+6♥ Hulk -- smashing -- car
+7♥ Peeta -- baking -- bread
+8♥ Bob the Builder -- building -- brick
+9♥ Jánošík -- hanging -- valaška
+10♥ Messi -- celebrating -- World Cup trophy
+J♥ Mario -- jumping -- mushroom
+Q♥ Arthur Morgan -- riding -- horse
+K♥ Sauron -- forging -- ring
+A♥ Thanos -- snapping -- gauntlet
+2♠ Franklin -- sniffing -- cocaine
+3♠ Bruce Lee -- acting -- nunchucks
+4♠ Tony Hawk -- skateboarding -- skateboard
+5♠ Dexter -- cutting -- knife
+6♠ Yoda -- meditating -- lightsaber
+7♠ Thor -- summoning -- hammer
+8♠ Jack Sparrow -- steering -- ship's wheel
+9♠ Wednesday -- dancing -- black dress
+10♠ Hazard -- sliding -- burger
+J♠ Doctor Strange -- opening -- portal
+Q♠ Snow White -- sleeping -- red apple
+K♠ Gru -- stealing -- moon
+A♠ James Bond -- driving -- Aston Martin`;
+function parsePAO(text) {
+  const out = {}, bad = [];
+  text.split(/\r?\n/).forEach(raw => {
+    const line = raw.replace(/️/g, '').trim(); if (!line) return;
+    const m = line.match(/^(10|[2-9]|[AJQKajqk])\s*([♠♥♦♣])\s*[:.]?\s*(.*)$/);
+    if (!m) { bad.push(raw); return; }
+    const parts = m[3].split(/\s*--\s*/).map(x => x.trim());
+    if (parts.length !== 3) { bad.push(raw); return; }
+    out[m[1].toUpperCase() + m[2]] = { p: parts[0], a: parts[1], o: parts[2] };
+  });
+  return { out, bad };
+}
+const PAO_DEFAULT = parsePAO(PAO_DEFAULT_TEXT).out;
+const getPAO = () => {
+  const saved = store.get('mm.pao', {}), out = {};
+  DECK.forEach(c => out[c.id] = { p: '', a: '', o: '', ...(PAO_DEFAULT[c.id] || {}), ...(saved[c.id] || {}) });
+  return out;
+};
+const savePAO = pao => store.set('mm.pao', pao);
+const paoToText = pao => ['♦', '♣', '♥', '♠'].flatMap(su => RANK_ORDER.map(r => { const e = pao[r + su]; return `${r}${su} ${e.p} -- ${e.a} -- ${e.o}`; })).join('\n');
+const weakStats = () => store.get('mm.weak', {});
+function weakWeight(st) {
+  if (!st || !st.a) return 3;
+  const right = st.a - st.w, avg = right ? st.t / right : 6000;
+  return 0.5 + 4 * (st.w + 1) / (st.a + 2) + Math.min(2, avg / 3000);
+}
+
 
 /* ---------- shared recall / score building blocks ---------- */
 function showCells(el, arr, group) {
@@ -280,7 +392,8 @@ const gridOfItems = d => '<div class="cardgrid">' + d.map((c, i) => `<div class=
 /* ---------- mode definitions ---------- */
 const num = (k, label, min, max, def, nokey) => ({ k, label, type: 'num', min, max, def, nokey });
 const sel = (k, label, opts, def, nokey) => ({ k, label, type: 'sel', opts, def, nokey });
-const chk = (k, label, def) => ({ k, label, type: 'chk', def, nokey: true });
+const chk = (k, label, def, nokey = true) => ({ k, label, type: 'chk', def, nokey });
+const suitsF = (label = 'Suits to include') => ({ k: 'suits', label, type: 'suits', def: 'SHDC' });
 const RT = num('recallTime', 'Recall time limit (s, 0 = none)', 0, 3600, 0, true);
 const ALLPOOL = DECK;
 
@@ -331,14 +444,21 @@ const MODES = {
     score: (d, a, s) => scoreWords(d, a, s)
   },
   cards: {
-    name: 'Cards', icon: '🃏', desc: 'Memorize a shuffled deck (or part of it) and rebuild the order.',
-    fields: [num('count', 'Number of cards', 2, 52, 26), num('time', 'Memorization time (s)', 10, 3600, 120), RT],
+    name: 'Cards', icon: '🃏', desc: 'Memorize a shuffled deck (or just some suits) and rebuild the order.',
+    fields: [{ ...num('count', 'Number of cards', 2, 52, 26), maxFn: s => deckFor(s).length }, num('time', 'Memorization time (s)', 10, 3600, 120), suitsF(), chk('hint', 'Show my PAO hint under each group of 3 while memorizing', false), RT],
     presets: [['Beginner', { count: 10, time: 90 }], ['Intermediate', { count: 26, time: 180 }], ['Advanced', { count: 52, time: 300 }], ['Expert', { count: 52, time: 120 }]],
-    label: s => `${s.count} cards · ${fmt(s.time)}`,
-    gen: (s, r) => shuffle(DECK, r).slice(0, s.count),
-    memorize: (el, d) => { el.innerHTML = gridOfItems(d); },
-    recall: (el, d) => recallPicker(el, d.length, DECK, p => p.html),
-    score: d => scorePicker(d, curAnswers, p => p.html, DECK)
+    label: s => `${s.count} cards · ${fmt(s.time)}` + (s.suits === SUIT_ALL ? '' : ' · ' + suitLabel(s.suits)),
+    gen: (s, r) => shuffle(deckFor(s), r).slice(0, s.count),
+    memorize(el, d, s) {
+      if (!s.hint) { el.innerHTML = gridOfItems(d); return; }
+      const pao = getPAO();
+      el.innerHTML = '<div class="trips">' + chunk(d, 3).map((g, gi) => {
+        const parts = g.map((c, i) => (pao[c.id] || {})[KEYS[i]]).filter(Boolean);
+        return `<div class="trip"><div class="tcards">${g.map((c, i) => `<div class="cw"><small>${gi * 3 + i + 1}</small>${c.html}</div>`).join('')}</div><div class="story">${esc(parts.join(' · '))}</div></div>`;
+      }).join('') + '</div><p class="hint">Hint: person of the 1st card · action of the 2nd · object of the 3rd.</p>';
+    },
+    recall: (el, d, s) => recallPicker(el, d.length, deckFor(s), p => p.html),
+    score: (d, a, s) => scorePicker(d, curAnswers, p => p.html, deckFor(s))
   },
   faces: {
     name: 'Names & Faces', icon: '🙂', desc: 'Learn faces with names, then name the shuffled faces.',
@@ -377,6 +497,27 @@ const MODES = {
     memorize: (el, d) => { el.innerHTML = gridOfItems(d); },
     recall: (el, d) => recallPicker(el, d.length, shuffle(d), p => p.html),
     score: d => scorePicker(d, curAnswers, p => p.html)
+  },
+  quiz: {
+    name: 'PAO Quiz', icon: '🎯', quiz: true, desc: 'Test your PAO system: pick the right answer for a card, or the right card for a clue.',
+    fields: [
+      sel('dir', 'Direction', ['Card → PAO', 'PAO → Card'], 'Card → PAO'),
+      sel('ask', 'What to ask for', ['Mixed', 'Person', 'Action', 'Object'], 'Mixed'),
+      chk('mix', 'Mix types in the options (Card → PAO with "Mixed" only)', true, false),
+      suitsF(),
+      num('count', 'Number of cards (0 = endless)', 0, 500, 0),
+      num('time', 'Time limit (s, 0 = none)', 0, 3600, 60),
+      num('lives', 'Game over after this many mistakes (0 = never)', 0, 50, 3),
+      chk('reveal', 'Show the full card after a mistake', true),
+      chk('weak', 'Focus on my weak cards', false)
+    ],
+    presets: [
+      ['1-min sprint', { dir: 'Card → PAO', ask: 'Mixed', mix: true, suits: 'SHDC', count: 0, time: 60, lives: 3 }],
+      ['Reverse sprint', { dir: 'PAO → Card', ask: 'Mixed', mix: true, suits: 'SHDC', count: 0, time: 60, lives: 3 }],
+      ['Full deck once', { dir: 'Card → PAO', ask: 'Mixed', mix: true, suits: 'SHDC', count: 52, time: 0, lives: 0 }],
+      ['Hearts & clubs', { dir: 'Card → PAO', ask: 'Mixed', mix: true, suits: 'HC', count: 26, time: 0, lives: 3 }]
+    ],
+    label: s => [s.dir, s.ask + (s.dir === 'Card → PAO' && s.ask === 'Mixed' && s.mix ? ' (mixed options)' : ''), suitLabel(s.suits), s.count ? s.count + ' cards' : 'endless', s.time ? fmt(s.time) : 'no time limit', s.lives ? s.lives + ' mistakes max' : 'unlimited mistakes'].join(' · ')
   },
   spoken: {
     name: 'Spoken digits', icon: '🔊', auto: true, desc: 'Digits are read aloud, one at a time. No pausing, no replays.',
@@ -422,7 +563,7 @@ const MODES = {
     score: (d, a, s) => s.kind === 'words' ? scoreWords(d, a, { typo: false }) : scoreCells(d, a, s.group)
   }
 };
-Object.values(MODES).forEach(m => { if (!m.fields.some(f => f === RT)) m.fields.push(RT); });
+Object.values(MODES).forEach(m => { if (!m.quiz && !m.fields.some(f => f === RT)) m.fields.push(RT); });
 
 /* ---------- storage: settings & records ---------- */
 const getSettings = id => {
@@ -432,7 +573,7 @@ const getSettings = id => {
 };
 const saveSettings = (id, s) => { const all = store.get('mm.settings', {}); all[id] = s; store.set('mm.settings', all); };
 const records = () => store.get('mm.records', []);
-const keyOf = (id, s) => id + '|' + MODES[id].fields.filter(f => !f.nokey).map(f => s[f.k]).join('/');
+const keyOf = (id, s) => id + '|' + MODES[id].fields.filter(f => !f.nokey && !(f.type === 'suits' && s[f.k] === SUIT_ALL)).map(f => f.type === 'suits' ? 's:' + s[f.k] : s[f.k]).join('/');
 const better = (a, b) => !b || a.correct > b.correct || (a.correct === b.correct && a.mem < b.mem);
 const bestFor = key => records().filter(r => r.key === key).reduce((b, r) => better(r, b) ? r : b, null);
 
@@ -478,31 +619,39 @@ function goSetup(id) {
       <div class="actions"><button class="btn" id="start">▶ Start</button></div>
     </div>`);
   const fieldsEl = $('#fields');
+  const maxOf = f => f.maxFn ? f.maxFn(s) : f.max;
   const drawFields = () => {
     fieldsEl.innerHTML = M.fields.map(f => {
       if (f.type === 'chk') return `<label class="chk"><input type="checkbox" data-k="${f.k}" ${s[f.k] ? 'checked' : ''}> ${f.label}</label>`;
+      if (f.type === 'suits') return `<div class="fieldbox"><span>${f.label}</span><div class="row-flex">${SUITS.map(([sy, c, l]) => `<label class="chk"><input type="checkbox" data-suit="${l}" ${s[f.k].includes(l) ? 'checked' : ''}><span style="color:${c === 'red' ? 'var(--bad)' : 'inherit'};font-size:1.4rem">${sy}</span></label>`).join('')}</div></div>`;
       if (f.type === 'sel') return `<label>${f.label}<select data-k="${f.k}">${f.opts.map(o => `<option value="${o}" ${String(s[f.k]) === String(o) ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
-      return `<label>${f.label}<input type="number" data-k="${f.k}" min="${f.min}" max="${f.max}" value="${s[f.k]}"></label>`;
+      return `<label>${f.label}<input type="number" data-k="${f.k}" min="${f.min}" max="${maxOf(f)}" value="${s[f.k]}"></label>`;
     }).join('');
-    $$('[data-k]', fieldsEl).forEach(inp => inp.onchange = read);
+    $$('[data-k],[data-suit]', fieldsEl).forEach(inp => inp.onchange = read);
     pbLine();
   };
   const read = () => {
+    M.fields.filter(f => f.type === 'suits').forEach(f => {
+      let v = SUITS.map(x => x[2]).filter(l => { const b = $(`[data-suit="${l}"]`, fieldsEl); return b && b.checked; }).join('');
+      if (!v) { v = SUIT_ALL; $$('[data-suit]', fieldsEl).forEach(b => b.checked = true); }
+      s[f.k] = v;
+    });
     M.fields.forEach(f => {
+      if (f.type === 'suits') return;
       const inp = $(`[data-k="${f.k}"]`, fieldsEl); if (!inp) return;
       if (f.type === 'chk') s[f.k] = inp.checked;
       else if (f.type === 'sel') s[f.k] = typeof f.def === 'number' ? +inp.value : inp.value;
-      else { let v = parseInt(inp.value, 10); if (isNaN(v)) v = f.def; s[f.k] = Math.min(f.max, Math.max(f.min, v)); inp.value = s[f.k]; }
+      else { let v = parseInt(inp.value, 10); if (isNaN(v)) v = f.def; const mx = maxOf(f); inp.max = mx; s[f.k] = Math.min(mx, Math.max(f.min, v)); inp.value = s[f.k]; }
     });
     saveSettings(id, s); pbLine();
   };
   const pbLine = () => {
     const b = bestFor(keyOf(id, s));
-    $('#pb').innerHTML = `<b>${M.label(s)}</b><br>` + (b ? `🏆 Personal best: <b>${b.correct}/${b.total}</b> in ${b.mem}s` : 'No score for these settings yet.');
+    $('#pb').innerHTML = `<b>${esc(M.label(s))}</b><br>` + (b ? (M.quiz ? `🏆 Personal best: <b>${b.correct}</b> correct (${b.total} answered) in ${b.mem}s` : `🏆 Personal best: <b>${b.correct}/${b.total}</b> in ${b.mem}s`) : 'No score for these settings yet.');
   };
-  $$('.chip').forEach(c => c.onclick = () => { Object.assign(s, M.presets[+c.dataset.p][1]); saveSettings(id, s); drawFields(); });
+  $$('.chip').forEach(c => c.onclick = () => { Object.assign(s, M.presets[+c.dataset.p][1]); saveSettings(id, s); drawFields(); read(); });
   $('#back').onclick = goHome;
-  $('#start').onclick = () => { read(); begin(id, { ...s }); };
+  $('#start').onclick = () => { read(); if (M.quiz) startQuiz(id, { ...s }); else begin(id, { ...s }); };
   drawFields();
 }
 
@@ -510,12 +659,16 @@ function begin(id, s, opts = {}) {
   const M = MODES[id];
   const r = opts.seed != null ? mulberry32(opts.seed) : Math.random;
   cur = { id, M, s, data: M.gen(s, r), key: opts.key || keyOf(id, s), label: opts.label || M.label(s), phase: 'countdown', memTime: 0 };
-  let n = 3;
+  runCountdown(runMemorize);
+}
+function runCountdown(then) {
+  const M = cur.M; let n = 3;
   const draw = () => {
+    if (n === 0) return then();
     show(`<div class="big">${n}</div><p class="center muted">${M.icon} ${M.name} — ${esc(cur.label)}</p>`);
-    if (n > 0) { n--; later(draw, 700); } else runMemorize();
+    n--; later(draw, 700);
   };
-  n = 3; draw();
+  draw();
 }
 
 function runMemorize() {
@@ -592,6 +745,191 @@ function submit() {
   $('#menu').onclick = goHome;
 }
 
+/* ---------- PAO quiz ---------- */
+function paoEligible(c, s, pao) {
+  const e = pao[c.id]; if (!e) return false;
+  if (s.ask === 'Mixed') return !!(e.p || e.a || e.o);
+  return !!e[KEYS[KINDS.indexOf(s.ask)]];
+}
+function makeQuestion(c, s, pao, pool) {
+  const e = pao[c.id], forward = s.dir === 'Card → PAO';
+  const have = KEYS.filter(k => e[k]);
+  const k = s.ask === 'Mixed' ? shuffle(have)[0] : KEYS[KINDS.indexOf(s.ask)];
+  const kind = KINDS[KEYS.indexOf(k)];
+  const others = shuffle(pool.filter(o => o.id !== c.id)).concat(shuffle(DECK.filter(o => o.id !== c.id && !pool.includes(o))));
+  const picked = [];
+  if (forward) {
+    const banned = new Set(KEYS.map(x => pnorm(e[x])));
+    const mixTypes = s.ask === 'Mixed' && s.mix;
+    for (const o of others) {
+      if (picked.length >= 3) break;
+      const oe = pao[o.id]; if (!oe) continue;
+      const kk = mixTypes ? shuffle(KEYS.filter(x => oe[x]))[0] : k;
+      const text = kk && oe[kk];
+      if (!text || banned.has(pnorm(text))) continue;
+      banned.add(pnorm(text)); picked.push({ label: text });
+    }
+    const options = shuffle([{ label: e[k], ok: true }, ...picked]);
+    return { forward, card: c, kind, k, options, correctIdx: options.findIndex(o => o.ok), prompt: s.ask === 'Mixed' && s.mix ? 'Which of these belongs to this card?' : `Pick this card's ${kind.toUpperCase()}`, summary: `${c.id} — ${kind}` };
+  }
+  const banned = pnorm(e[k]);
+  for (const o of others) {
+    if (picked.length >= 3) break;
+    const oe = pao[o.id]; if (!oe || !oe[k] || pnorm(oe[k]) === banned) continue;
+    picked.push({ label: o.id, html: o.html });
+  }
+  const options = shuffle([{ label: c.id, html: c.html, ok: true }, ...picked]);
+  return { forward, card: c, kind, k, clue: e[k], options, correctIdx: options.findIndex(o => o.ok), prompt: `Which card has this ${kind.toLowerCase()}?`, summary: `${kind}: ${e[k]}` };
+}
+function startQuiz(id, s) {
+  const pao = getPAO(), pool = deckFor(s).filter(c => paoEligible(c, s, pao));
+  const filled = DECK.filter(c => pao[c.id] && (pao[c.id].p || pao[c.id].a || pao[c.id].o)).length;
+  if (!pool.length || filled < 4) { alert('Not enough filled-in PAO entries for these settings. Fill in more of "My PAO" first.'); return; }
+  cur = { id, M: MODES[id], s, key: keyOf(id, s), label: MODES[id].label(s), phase: 'countdown' };
+  runCountdown(runQuiz);
+}
+function runQuiz() {
+  const { s } = cur; cur.phase = 'quiz';
+  const pao = getPAO(), stats = weakStats();
+  const pool = deckFor(s).filter(c => paoEligible(c, s, pao));
+  let queue = [], q = null, correct = 0, wrong = 0, elapsed = 0, last = performance.now();
+  let paused = false, locked = false, ended = false, qStart = 0, pending = null, prevId = null;
+  const mistakes = [], times = [];
+  show(`<div class="bar"><h2>🎯 PAO Quiz</h2><div class="timer" id="tm"></div></div>
+    <div class="row-flex" style="justify-content:space-between;margin-bottom:8px"><div id="lives"></div><div>✔ <b id="sc">0</b></div></div>
+    <div class="card" id="stage"></div>
+    <div class="actions"><button class="btn ghost" id="quit">Quit</button></div>`);
+  $('#quit').onclick = goHome;
+  const stage = $('#stage'), tm = $('#tm');
+  const getEl = () => elapsed + (paused ? 0 : performance.now() - last);
+  const drawStatus = () => {
+    $('#lives').textContent = s.lives ? '❤️'.repeat(Math.max(0, s.lives - wrong)) + '🖤'.repeat(Math.min(s.lives, wrong)) : '';
+    $('#sc').textContent = correct;
+  };
+  const buildQueue = () => {
+    const arr = s.weak ? pool.map(c => [Math.pow(Math.random(), 1 / weakWeight(stats[c.id])), c]).sort((a, b) => b[0] - a[0]).map(x => x[1]) : shuffle(pool);
+    if (arr.length > 1 && arr[0].id === prevId) arr.push(arr.shift());
+    return arr;
+  };
+  const nextQ = () => {
+    if (!queue.length) queue = buildQueue();
+    const c = queue.shift(); prevId = c.id;
+    q = makeQuestion(c, s, pao, pool); locked = false; pending = null; qStart = getEl();
+    const opts = q.options.map((o, i) => `<button class="opt" data-i="${i}"><small>${i + 1}</small>${o.html || esc(o.label)}</button>`).join('');
+    stage.innerHTML = (q.forward ? `<div class="qcard">${c.html}</div><p class="center muted">${q.prompt}</p>` : `<p class="center muted">${q.prompt}</p><div class="clue">${esc(q.clue)}</div>`) + `<div class="opts">${opts}</div><div id="rev"></div>`;
+    $$('.opt', stage).forEach(b => b.onclick = () => answer(+b.dataset.i));
+  };
+  const advance = () => {
+    if (ended) return;
+    if (s.count > 0 && correct + wrong >= s.count) return finish('done');
+    nextQ();
+  };
+  const finish = reason => {
+    if (ended) return; ended = true;
+    const secs = Math.round((reason === 'time' ? s.time * 1000 : getEl()) / 100) / 10;
+    showQuizResults({ correct, wrong, mistakes, times, secs, reason });
+  };
+  const answer = i => {
+    if (locked || ended) return; locked = true;
+    const ms = getEl() - qStart, ok = i === q.correctIdx, id = q.card.id;
+    const st = stats[id] || (stats[id] = { a: 0, w: 0, t: 0 });
+    st.a++; if (ok) st.t += ms; else st.w++;
+    store.set('mm.weak', stats);
+    const btns = $$('.opt', stage); btns[q.correctIdx].classList.add('ok'); if (!ok) btns[i].classList.add('bad');
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (ok) {
+      correct++; times.push(ms); drawStatus();
+      const go = () => { pending = null; advance(); };
+      pending = go; later(() => pending === go && go(), 250);
+      return;
+    }
+    wrong++; mistakes.push({ q, picked: i }); drawStatus();
+    const dead = s.lives > 0 && wrong >= s.lives;
+    const cont = () => { pending = null; paused = false; last = performance.now(); if (dead) finish('lives'); else advance(); };
+    pending = cont;
+    if (s.reveal) {
+      paused = true;
+      const e = pao[id];
+      $('#rev', stage).innerHTML = `<div class="reveal"><div>${q.card.html}</div>${KEYS.map((x, ix) => `<span class="${x === q.k ? 'hit' : ''}"><small>${KINDS[ix]}</small>${esc(e[x] || '—')}</span>`).join('')}<button class="btn" id="cont" style="margin-left:auto">Continue (Enter)</button></div>`;
+      $('#cont').onclick = () => pending && pending();
+      later(() => pending === cont && cont(), 3500);
+    } else later(() => pending === cont && cont(), 700);
+  };
+  onKey = e => {
+    if (pending && (e.key === 'Enter' || e.key === ' ')) { pending(); return true; }
+    if (/^[1-4]$/.test(e.key) && !locked && q && +e.key - 1 < q.options.length) { answer(+e.key - 1); return true; }
+  };
+  every(() => {
+    const now = performance.now(); if (!paused) elapsed += now - last; last = now;
+    const t = s.time ? s.time - elapsed / 1000 : elapsed / 1000;
+    tm.textContent = s.time ? fmtClock(t) : Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+    tm.classList.toggle('low', s.time > 0 && t <= 10);
+    if (s.time && t <= 0) finish('time');
+  }, 100);
+  drawStatus(); nextQ();
+}
+function showQuizResults(r) {
+  cur.phase = 'results';
+  const { id, s } = cur, total = r.correct + r.wrong;
+  const rec = { mode: id, key: cur.key, label: cur.label, correct: r.correct, total, mem: r.secs, recall: 0, date: new Date().toISOString(), day: dayKey() };
+  const prev = bestFor(cur.key), isPB = better(rec, prev) && r.correct > 0;
+  const all = records(); all.push(rec); store.set('mm.records', all.slice(-2000));
+  const acc = total ? Math.round(r.correct / total * 100) : 0;
+  const avg = r.times.length ? (r.times.reduce((a, b) => a + b, 0) / r.times.length / 1000).toFixed(1) + 's' : '–';
+  const why = { time: '⏱ Time\'s up!', lives: '💔 Out of mistakes', done: '✅ Finished all cards' }[r.reason];
+  const sNow = { ...s };
+  show(`
+    <div class="card center">
+      <div class="muted">🎯 ${esc(cur.label)}</div>
+      <div class="score">${r.correct} correct</div>
+      <div class="muted">${why} · ${r.wrong} wrong · ${acc}% accuracy · avg ${avg} per correct answer · ${r.secs}s</div>
+      ${isPB ? '<p><span class="pill">🏆 New personal best!</span></p>' : (prev ? `<p class="hint">Personal best: ${prev.correct} correct (${prev.total} answered) in ${prev.mem}s</p>` : '')}
+    </div>
+    ${r.mistakes.length ? `<div class="card"><b>Mistakes</b><div class="res" style="margin-top:8px">${r.mistakes.map(m => `<div class="r bad"><b style="min-width:0">${esc(m.q.summary)}</b><span>you: ${esc(m.q.options[m.picked].label)}</span><em>${esc(m.q.options[m.q.correctIdx].label)}</em></div>`).join('')}</div></div>` : ''}
+    <div class="actions"><button class="btn" id="again">↻ Try again</button><button class="btn ghost" id="setup">Change settings</button><button class="btn ghost" id="menu">Menu</button></div>`);
+  $('#again').onclick = () => startQuiz(id, sNow);
+  $('#setup').onclick = () => goSetup(id);
+  $('#menu').onclick = goHome;
+}
+
+/* ---------- My PAO page ---------- */
+function goPAO() {
+  cur = null;
+  const pao = getPAO(), suitOrder = ['♦', '♣', '♥', '♠'];
+  const stats = weakStats();
+  const weakRows = Object.entries(stats).filter(([, st]) => st.a > 0).sort((a, b) => weakWeight(b[1]) - weakWeight(a[1])).slice(0, 8);
+  show(`<div class="bar"><h2>🎴 My PAO</h2><button class="btn ghost small" id="back">← Menu</button></div>
+    <div class="card"><p class="muted" style="margin-top:0">Edit your Person – Action – Object system. Changes save automatically in this browser and are used by the PAO Quiz and the card hints.</p><p id="dups" class="hint"></p></div>
+    <div class="card"><b>🎯 Your weakest cards</b>${weakRows.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Card</th><th>Person</th><th>Accuracy</th><th>Avg time</th><th>Tries</th></tr></thead><tbody>${weakRows.map(([cid, st]) => { const right = st.a - st.w; return `<tr><td>${esc(cid)}</td><td>${esc((pao[cid] || {}).p || '')}</td><td>${Math.round(right / st.a * 100)}%</td><td>${right ? (st.t / right / 1000).toFixed(1) + 's' : '–'}</td><td>${st.a}</td></tr>`; }).join('')}</tbody></table></div><button class="btn ghost small" id="rstWeak" style="margin-top:8px">Reset card stats</button>` : '<p class="muted">Play the PAO Quiz and the cards that need work will show up here.</p>'}</div>
+    ${suitOrder.map(su => `<div class="card"><b style="font-size:1.3rem;color:${su === '♥' || su === '♦' ? 'var(--bad)' : 'inherit'}">${su}</b>${RANK_ORDER.map(r => { const id = r + su, e = pao[id]; return `<div class="paorow"><div class="pcell">${DECK.find(c => c.id === id).html}</div>${KEYS.map((k, i) => `<input data-id="${id}" data-k="${k}" placeholder="${KINDS[i]}" value="${esc(e[k])}">`).join('')}</div>`; }).join('')}</div>`).join('')}
+    <div class="card"><b>Import / export as text</b><p class="hint">One card per line, like <code>2♦ Batman -- throwing -- batarang</code>.</p>
+      <textarea id="io" rows="10"></textarea>
+      <div class="actions"><button class="btn ghost small" id="exp">Export</button><button class="btn ghost small" id="imp">Import</button><button class="btn ghost small" id="reset">Reset to the original list</button></div></div>`);
+  $('#back').onclick = goHome;
+  const showDups = () => {
+    const msgs = [], dup = new Set();
+    KEYS.forEach((k, i) => {
+      const m = {};
+      DECK.forEach(c => { const t = pnorm(pao[c.id][k]); if (t) (m[t] = m[t] || []).push(c.id); });
+      Object.entries(m).filter(([, v]) => v.length > 1).forEach(([t, v]) => { dup.add(k + '|' + t); msgs.push(`${KINDS[i]} "${t}" is on ${v.join(' and ')}`); });
+    });
+    $$('input[data-k]').forEach(inp => inp.classList.toggle('dup', dup.has(inp.dataset.k + '|' + pnorm(inp.value))));
+    $('#dups').textContent = msgs.length ? '⚠ Repeated: ' + msgs.join(' · ') : '✔ No repeated people, actions or objects.';
+  };
+  $$('input[data-k]').forEach(inp => inp.onchange = () => { pao[inp.dataset.id][inp.dataset.k] = inp.value.trim(); savePAO(pao); showDups(); });
+  $('#exp').onclick = () => { $('#io').value = paoToText(pao); };
+  $('#imp').onclick = () => {
+    const { out, bad } = parsePAO($('#io').value);
+    const n = Object.keys(out).length; if (!n) { alert('No valid lines found.'); return; }
+    Object.assign(pao, out); savePAO(pao);
+    alert(`Imported ${n} card${n === 1 ? '' : 's'}.` + (bad.length ? ` ${bad.length} line(s) skipped:\n` + bad.slice(0, 5).join('\n') : ''));
+    goPAO();
+  };
+  $('#reset').onclick = () => { if (confirm('Replace everything with the original list?')) { store.set('mm.pao', {}); goPAO(); } };
+  const rw = $('#rstWeak'); if (rw) rw.onclick = () => { store.set('mm.weak', {}); goPAO(); };
+  showDups();
+}
+
 function goStats() {
   cur = null;
   const recs = records();
@@ -630,7 +968,7 @@ function goStats() {
   if (t) document.documentElement.dataset.theme = t;
   else if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark';
   $('#themeBtn').onclick = () => { const n = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = n; store.set('mm.theme', n); };
-  $('#logo').onclick = goHome; $('#statsBtn').onclick = goStats;
+  $('#logo').onclick = goHome; $('#statsBtn').onclick = goStats; $('#paoBtn').onclick = goPAO;
   goHome();
 })();
 </script>
